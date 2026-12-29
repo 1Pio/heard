@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     name: Swift build and tests
@@ -16,6 +20,11 @@ jobs:
 
     steps:
       - uses: actions/checkout@v6
+      # Git sets every file's time to now, so Swift would build the project again. The dependencies are what takes long.
+      - uses: actions/cache@v4
+        with:
+          path: .build
+          key: swift-${{ runner.os }}-${{ hashFiles('Package.resolved') }}
       - name: Resolve dependencies
         run: swift package resolve
       - name: Build release executable
