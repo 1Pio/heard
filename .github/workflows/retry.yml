@@ -1,0 +1,20 @@
+name: Retry without a Mac
+# GitHub fails a run after 15 minutes when it has no Mac free. Such a run never took a step, so start it again.
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+permissions:
+  actions: write
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 4
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN: ${{ github.event.workflow_run.id }}
+    steps:
+      - run: |
+          steps=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs" --jq '[.jobs[] | select(.conclusion != "success") | .steps | length] | add')
+          echo "Steps taken by the jobs that did not pass: $steps"
+          [ "$steps" != 0 ] || gh run rerun "$RUN" --failed --repo "$GITHUB_REPOSITORY"
